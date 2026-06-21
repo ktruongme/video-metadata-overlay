@@ -6,7 +6,8 @@ them into a single MP4.
 
 ## What it does
 
-For every `IMG_*.MOV` in the current folder, [`process_and_merge_movs.sh`](process_and_merge_movs.sh):
+For every file matching `PATTERN` (default `IMG_*.MOV`) in the current folder,
+[`process_and_merge_movs.sh`](process_and_merge_movs.sh):
 
 - Reads the recording start time (`creation_time`) and renders a live UTC clock
   with milliseconds across the video.
@@ -15,14 +16,14 @@ For every `IMG_*.MOV` in the current folder, [`process_and_merge_movs.sh`](proce
   failing.
 - Normalizes every clip to **1920×1080**: horizontal clips fill the frame,
   vertical clips are centered with black side bars.
-- Rotates the files listed in `ROTATE_LEFT_FILES` 90° left before overlaying.
+- Rotates any files named in `ROTATE_LEFT` 90° left before overlaying (none by default).
 - Re-encodes to HEVC/H.265 (`libx265`, `hvc1`, CRF 21) to keep sizes reasonable.
 - Skips clips already processed, so a re-run resumes where it left off.
 - Concatenates all processed clips into `processed/merged_overlayed.mp4`.
 
 Overlays use a fixed font size and position, so the timestamp and GPS look
-identical across horizontal and vertical clips. `.HEIC` and other files are
-ignored.
+identical across horizontal and vertical clips. Files that don't match `PATTERN`
+(e.g. `.HEIC` images) are ignored.
 
 ## Requirements
 
@@ -33,24 +34,28 @@ ignored.
 
 ## Configuration
 
-Edit the two variables at the top of the script:
+All three are env vars — no need to edit the script per dataset:
 
-```sh
-FONT="/System/Library/Fonts/Supplemental/Arial.ttf"
-ROTATE_LEFT_FILES=("IMG_1687.MOV" "IMG_1700.MOV")
-```
+- **`PATTERN`**: which files to process. Default `IMG_*.MOV` (case-sensitive).
+- **`ROTATE_LEFT`**: space-separated filenames to rotate 90° left. Default none.
+- **Font**: edit `FONT` at the top of the script if you're not on macOS.
 
 ## Usage
 
 ```sh
-cd /path/to/folder-with-MOVs   # contains IMG_*.MOV
+cd /path/to/folder-with-videos
 chmod +x process_and_merge_movs.sh
-./process_and_merge_movs.sh
+
+# iPhone clips (default), rotating two of them:
+ROTATE_LEFT="IMG_1687.MOV IMG_1700.MOV" ./process_and_merge_movs.sh
+
+# A different set, e.g. screen recordings (no rotation):
+PATTERN="ScreenRecording_*.mp4" ./process_and_merge_movs.sh
 ```
 
 Output:
 
-- Per-clip overlays: `processed/ts_IMG_*.mp4`
+- Per-clip overlays: `processed/ts_*.mp4`
 - Final merged video: `processed/merged_overlayed.mp4`
 
 ## Re-running

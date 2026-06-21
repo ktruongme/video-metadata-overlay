@@ -1,23 +1,34 @@
 #!/bin/zsh
-# Overlay a running UTC timestamp + GPS coordinates onto iPhone .MOV files,
+# Overlay a running UTC timestamp + GPS coordinates onto video files,
 # normalize them to 1920x1080, and merge everything into one MP4.
 #
-# Run from the folder that contains the IMG_*.MOV files.
+# Run from the folder that contains the source videos.
 set -e
 
 # --- Configuration ----------------------------------------------------------
 FONT="/System/Library/Fonts/Supplemental/Arial.ttf"
+# Which files to process. Override per run with the PATTERN env var, e.g.
+#   PATTERN="ScreenRecording_*.mp4" ./process_and_merge_movs.sh
+PATTERN="${PATTERN:-IMG_*.MOV}"
 # Files to rotate 90 degrees left before overlaying (iPhone misorientation).
-ROTATE_LEFT_FILES=("IMG_1687.MOV" "IMG_1700.MOV")
+# Default: none. Set per run with the ROTATE_LEFT env var (space-separated), e.g.
+#   ROTATE_LEFT="IMG_1687.MOV IMG_1700.MOV" ./process_and_merge_movs.sh
+ROTATE_LEFT_FILES=(${=ROTATE_LEFT})
 # ---------------------------------------------------------------------------
 
 mkdir -p processed
-echo "Processing MOV files in:"
+echo "Processing '$PATTERN' in:"
 pwd
 echo ""
 
-for infile in IMG_*.MOV; do
-  [ -e "$infile" ] || continue
+# (N) = expand to nothing instead of erroring when no file matches.
+infiles=(${~PATTERN}(N))
+if (( ${#infiles[@]} == 0 )); then
+  echo "No files match '$PATTERN' here. Nothing to do."
+  exit 0
+fi
+
+for infile in "${infiles[@]}"; do
   base="${infile%.*}"
   outfile="processed/ts_${base}.mp4"
 
@@ -100,7 +111,7 @@ echo ""
 echo "----------------------------------------"
 echo "Creating merge list..."
 rm -f processed/list.txt
-for f in processed/ts_IMG_*.mp4; do
+for f in processed/ts_*.mp4(N); do
   echo "file '$(basename "$f")'" >> processed/list.txt
 done
 
