@@ -140,7 +140,7 @@ PY
 
   # Normalize every video to 1920x1080 and a constant 30fps, then add overlays.
   # The fps=30 step gives all clips a uniform constant frame rate so the later
-  # concat -c:v copy produces clean timestamps even when sources are mixed
+  # concat produces clean timestamps even when sources are mixed
   # (e.g. 29.97fps video + variable-frame-rate screen recordings).
   # -map keeps only the first video+audio (drops e.g. AVCHD PGS subtitles);
   # audio is re-encoded to AAC so non-MP4 codecs (AC3 from camcorders) work.
@@ -198,14 +198,25 @@ PY
 
 echo "Merging videos -> processed/$MERGE_OUT ..."
 cd processed
-# Copy video, re-encode audio to avoid non-monotonic DTS warnings.
+# Re-encode on merge instead of stream-copying. Copying HEVC clips into one
+# MP4 is unreliable: with the hvc1 tag the parameter sets (VPS/SPS/PPS) live
+# only in the container header, so the merged file keeps just the first clip's
+# header and every other clip decodes into noise. A single re-encode produces
+# one coherent stream with one valid header that plays everywhere.
 ffmpeg -y \
 -f concat \
 -safe 0 \
 -i list.txt \
--c:v copy \
+-fps_mode cfr \
+-r 30 \
+-c:v libx265 \
+-tag:v hvc1 \
+-crf 21 \
+-preset medium \
+-video_track_timescale 30000 \
 -c:a aac \
 -b:a 192k \
+-movflags +faststart \
 "$MERGE_OUT"
 
 echo ""
